@@ -1,0 +1,7 @@
+[package]
+name = "candidate"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+verifier = { path = "../verifier" }

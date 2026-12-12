@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="656" viewBox="0 0 640 656">
+  <rect width="100%" height="100%" fill="#f8fafc"/>
+  <text x="320.0" y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="600" fill="#0f172a">Square Packing — N = 11   |   L = 4.00046564</text>
+  <rect x="40.00" y="56.00" width="560.00" height="560.00" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
+  <polygon points="599.11,476.00 599.12,336.02 459.14,336.00 459.12,475.98" fill="#3b82f6" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="529.12" y="406.00" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">0</text>
+  <polygon points="265.67,337.90 310.79,470.41 443.30,425.29 398.18,292.78" fill="#10b981" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="354.49" y="381.59" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">1</text>
+  <polygon points="573.87,616.00 573.88,476.02 433.89,476.01 433.88,615.99" fill="#f59e0b" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="503.88" y="546.00" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">2</text>
+  <polygon points="599.89,335.97 599.87,195.98 459.88,196.01 459.91,335.99" fill="#ef4444" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="529.89" y="265.99" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">3</text>
+  <polygon points="339.52,613.05 336.67,473.09 196.72,475.94 199.57,615.90" fill="#8b5cf6" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="268.12" y="544.50" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">4</text>
+  <polygon points="235.29,185.62 169.80,61.90 46.08,127.40 111.58,251.12" fill="#06b6d4" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="140.69" y="156.51" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">5</text>
+  <polygon points="283.71,168.19 158.15,230.08 220.03,355.64 345.59,293.76" fill="#ec4899" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="251.87" y="261.92" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">6</text>
+  <polygon points="596.58,56.00 456.60,56.01 456.61,195.99 596.59,195.98" fill="#84cc16" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="526.60" y="125.99" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">7</text>
+  <polygon points="229.90,377.75 163.15,254.71 40.11,321.46 106.86,444.50" fill="#f97316" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="135.00" y="349.61" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">8</text>
+  <polygon points="193.69,583.56 184.31,443.89 44.64,453.27 54.02,592.94" fill="#14b8a6" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="119.17" y="518.42" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">9</text>
+  <polygon points="446.60,207.07 443.48,67.12 303.53,70.24 306.65,210.19" fill="#6366f1" fill-opacity="0.82" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="375.06" y="138.65" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16.0" font-weight="600" fill="#0f172a">10</text>
+</svg>

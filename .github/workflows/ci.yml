@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test-verify:
+    name: Build, Test & Certify Packings
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Rust workspace unit tests
+        run: cargo test --workspace
+
+      - name: Build release candidate solver
+        run: cargo build --release -p candidate
+
+      - name: Certify all published packing artifacts (60-digit Decimal SAT)
+        run: python3 verify/verify_certificates.py
+
+      - name: Run solver CLI smoke test
+        run: |
+          ./target/release/candidate --n 5 --budget-ms 500 --seed 42 --out /tmp/ci_smoke
+          test -s /tmp/ci_smoke/best.svg
+          test -s /tmp/ci_smoke/result.json
+
+      - name: Run autonomous evolutionary orchestrator smoke test (--mock)
+        run: python3 orchestrator/evolve.py --generations 1 --mock --n 5 --budget-ms 300

@@ -1,0 +1,10 @@
+/target
+/target/
+runs/
+evolution_runs/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store

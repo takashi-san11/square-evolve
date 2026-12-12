@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or its verified packing certificates, please cite it using the metadata below."
+title: "square-evolve: AI-Assisted Evolutionary Algorithm Discovery for Square Packing in a Square"
+type: software
+authors:
+  - name: "takashi-san11"
+repository-code: "https://github.com/takashi-san11/square-evolve"
+url: "https://github.com/takashi-san11/square-evolve"
+version: "1.0.0"
+date-released: "2026-12-12"
+license: MIT
+keywords:
+  - square-packing
+  - combinatorial-optimization
+  - computational-geometry
+  - evolutionary-algorithm-discovery
+  - position-based-dynamics
+  - rust
