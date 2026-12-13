@@ -2254,3 +2254,149 @@ pub fn solve(n: usize, time_budget_ms: u64, seed: u64) -> Vec<Square> {
     LAST_ITERATIONS.store(total_iterations, Ordering::Relaxed);
     best_bodies.iter().map(|b| b.to_square()).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use verifier::sat_penetration;
+
+    #[test]
+    fn rng_and_thread_seed_are_deterministic() {
+        let mut r1 = Rng::new(42);
+        let mut r2 = Rng::new(42);
+        for _ in 0..64 {
+            let v1 = r1.next_f64();
+            let v2 = r2.next_f64();
+            assert_eq!(v1.to_bits(), v2.to_bits());
+            assert!((0.0..1.0).contains(&v1));
+        }
+
+        assert_eq!(derive_thread_seed(1337, 0), 1337);
+        assert_ne!(derive_thread_seed(1337, 0), derive_thread_seed(1337, 1));
+        assert_ne!(derive_thread_seed(1337, 1), derive_thread_seed(1337, 2));
+        assert_eq!(derive_thread_seed(1337, 3), derive_thread_seed(1337, 3));
+    }
+
+    #[test]
+    fn body_fast_taylor_rotation_matches_exact_trig() {
+        let mut fast = Body::new(1.2, 2.3, 0.35);
+        let mut exact_theta = 0.35_f64;
+
+        for step in 0..31 {
+            let dtheta = if step % 2 == 0 { 0.018 } else { -0.011 };
+            fast.rotate_fast(dtheta);
+            exact_theta += dtheta;
+        }
+
+        let (es, ec) = exact_theta.sin_cos();
+        assert!((fast.c - ec).abs() < 1e-8);
+        assert!((fast.s - es).abs() < 1e-8);
+
+        let mut bodies = [fast];
+        sync_all_trig(&mut bodies);
+        assert!((bodies[0].c - ec).abs() < 1e-15);
+        assert!((bodies[0].s - es).abs() < 1e-15);
+    }
+
+    #[test]
+    fn exact_pair_pen_matches_verifier_sat_penetration() {
+        let mut rng = Rng::new(2026);
+        for _ in 0..200 {
+            let a = Body::new(
+                rng.uniform_sym(1.2),
+                rng.uniform_sym(1.2),
+                rng.uniform_sym(3.14),
+            );
+            let b = Body::new(
+                rng.uniform_sym(1.2),
+                rng.uniform_sym(1.2),
+                rng.uniform_sym(3.14),
+            );
+            let p_internal = exact_pair_pen(&a, &b);
+            let p_referee = sat_penetration(&a.to_square(), &b.to_square());
+            assert!(
+                (p_internal - p_referee).abs() < 1e-13,
+                "Mismatch: internal={p_internal} vs referee={p_referee}"
+            );
+        }
+    }
+
+    #[test]
+    fn spatial_accel_sweep_and_prune_captures_all_overlaps() {
+        let n = 20;
+        let mut rng = Rng::new(99);
+        let bodies: Vec<Body> = (0..n)
+            .map(|_| {
+                Body::new(
+                    0.5 + rng.next_f64() * 3.8,
+                    0.5 + rng.next_f64() * 3.8,
+                    rng.next_f64() * FRAC_PI_2,
+                )
+            })
+            .collect();
+
+        let mut sap = SpatialAccel::new(n);
+        assert!(sap.use_sap);
+        sap.rebuild(&bodies, 1.78);
+
+        // Verify SAP max penetration matches exhaustive O(N^2) scan bit-for-bit.
+        let sap_max = max_pair_penetration(&bodies, &mut sap);
+        let mut brute_max = 0.0_f64;
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let pen = exact_pair_pen(&bodies[i], &bodies[j]);
+                if pen > brute_max {
+                    brute_max = pen;
+                }
+                if pen > 0.0 {
+                    assert!(
+                        sap.pairs.contains(&(i as u16, j as u16)),
+                        "SAP missed overlapping pair ({i}, {j}) with pen={pen}"
+                    );
+                }
+            }
+        }
+        assert!((sap_max - brute_max).abs() < 1e-14);
+    }
+
+    #[test]
+    fn fixed_seed_pbd_trajectory_and_edge_cases_are_deterministic() {
+        assert!(solve(0, 50, 42).is_empty());
+        assert_eq!(solve(1, 50, 42).len(), 1);
+
+        let zero_budget_a = solve(11, 0, 42);
+        let zero_budget_b = solve(11, 0, 42);
+        assert_eq!(zero_budget_a, zero_budget_b);
+        assert!(verifier::verify(&zero_budget_a).valid);
+
+        // Fixed-sweep PBD relaxation trajectory from an overlapping initial state
+        // with identical seed must converge to a valid packing and be bit-identical.
+        let run_fixed_trajectory = |seed: u64| -> Vec<Square> {
+            let n = 5;
+            let mut rng = Rng::new(seed);
+            let mut bodies: Vec<Body> = (0..n)
+                .map(|_| {
+                    Body::new(
+                        0.9 + rng.next_f64() * 1.6,
+                        0.9 + rng.next_f64() * 1.6,
+                        rng.next_f64() * FRAC_PI_2,
+                    )
+                })
+                .collect();
+            let sap = SpatialAccel::new(n);
+            for sw in 0..250 {
+                pbd_sweep(&mut bodies, &sap, 3.4, 0.90, 1.0, sw & 1 == 1);
+                if sw & 15 == 0 {
+                    sync_all_trig(&mut bodies);
+                }
+            }
+            sync_all_trig(&mut bodies);
+            bodies.into_iter().map(|b| b.to_square()).collect()
+        };
+
+        let traj_a = run_fixed_trajectory(1337);
+        let traj_b = run_fixed_trajectory(1337);
+        assert_eq!(traj_a, traj_b);
+        assert!(verifier::verify(&traj_a).valid);
+    }
+}

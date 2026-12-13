@@ -10,7 +10,8 @@ import urllib.error
 import urllib.request
 
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+FALLBACK_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "").strip() or FALLBACK_MODEL
 GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
@@ -51,18 +52,29 @@ def extract_idea_summary(rust_code: str) -> str:
 
 
 class LLMClient:
-    """Minimal Gemini API client using only Python stdlib, with an offline mock mode."""
+    """Minimal Gemini API client using only Python stdlib, with an offline mock mode.
+
+    Model selection precedence:
+      1. Explicit `model` argument (e.g. CLI `--model`).
+      2. `GEMINI_MODEL` environment variable.
+      3. `FALLBACK_MODEL` (`gemini-2.5-flash`).
+    """
 
     def __init__(
         self,
         *,
-        model: str = DEFAULT_MODEL,
+        model: str | None = None,
         mock: bool = False,
         api_key: str | None = None,
         mock_seed: int = 42,
         timeout_s: int = 120,
     ) -> None:
-        self.model = model
+        resolved_model = (
+            (model.strip() if model else "")
+            or os.environ.get("GEMINI_MODEL", "").strip()
+            or FALLBACK_MODEL
+        )
+        self.model = resolved_model
         self.mock = mock
         self.timeout_s = timeout_s
         self._mock_rng = random.Random(mock_seed)
@@ -73,7 +85,7 @@ class LLMClient:
             if not self.api_key:
                 raise RuntimeError(
                     "GEMINI_API_KEY environment variable is not set. "
-                    "Export GEMINI_API_KEY or run with --mock."
+                    "Export GEMINI_API_KEY (and optionally GEMINI_MODEL) or run with --mock."
                 )
         else:
             self.api_key = ""

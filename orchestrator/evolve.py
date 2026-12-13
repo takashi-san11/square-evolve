@@ -90,7 +90,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--model",
         type=str,
         default=DEFAULT_MODEL,
-        help=f"Modèle Gemini à utiliser (défaut: {DEFAULT_MODEL}).",
+        help=(
+            f"Gemini model name (overrides GEMINI_MODEL env var; "
+            f"active default: {DEFAULT_MODEL})."
+        ),
     )
     parser.add_argument(
         "--seed",

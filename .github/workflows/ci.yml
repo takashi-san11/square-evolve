@@ -30,11 +30,17 @@ jobs:
       - name: Certify all published packing artifacts (60-digit Decimal SAT)
         run: python3 verify/verify_certificates.py
 
-      - name: Run solver CLI smoke test
+      - name: End-to-end solver + 60-digit certificate verification (N=5 and N=17)
         run: |
-          ./target/release/candidate --n 5 --budget-ms 500 --seed 42 --out /tmp/ci_smoke
-          test -s /tmp/ci_smoke/best.svg
-          test -s /tmp/ci_smoke/result.json
+          ./target/release/candidate --n 5 --budget-ms 500 --seed 42 --out /tmp/ci_e2e_n5
+          test -s /tmp/ci_e2e_n5/best.svg
+          test -s /tmp/ci_e2e_n5/result.json
+          python3 verify/verify_certificates.py --file /tmp/ci_e2e_n5/result.json
+
+          ./target/release/candidate --n 17 --budget-ms 2000 --seed 42 --out /tmp/ci_e2e_n17
+          test -s /tmp/ci_e2e_n17/best.svg
+          test -s /tmp/ci_e2e_n17/result.json
+          python3 verify/verify_certificates.py --file /tmp/ci_e2e_n17/result.json
 
       - name: Run autonomous evolutionary orchestrator smoke test (--mock)
         run: python3 orchestrator/evolve.py --generations 1 --mock --n 5 --budget-ms 300

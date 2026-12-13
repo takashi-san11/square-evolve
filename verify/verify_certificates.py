@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Independent 60-digit high-precision verifier for Square Packing certificates.
+"""Independent 60-digit Decimal SAT verifier for Square Packing certificates.
 
-Uses only the Python standard library (`decimal`, `json`, `math`, `pathlib`, `sys`).
-Recomputes the exact axis-aligned bounding square side `L` and tests all N*(N-1)/2
+Uses only the Python standard library (`argparse`, `decimal`, `json`, `math`, `pathlib`, `sys`).
+Parses the serialized decimal coordinates from `result.json` directly into `Decimal` objects,
+recomputes the enclosing axis-aligned bounding square side `L`, and checks all N*(N-1)/2
 pairs via exact 4-axis Separating Axis Theorem (SAT) in 60-digit Decimal arithmetic
-with strict default overlap tolerance `1e-12`.
+with strict overlap tolerance `1e-12`.
 """
 
 from __future__ import annotations
 
+import argparse
 from decimal import Decimal, InvalidOperation, getcontext
 import json
 import math
 from pathlib import Path
 import sys
 
-# Configure 60 significant digits of Decimal precision.
+# Configure 60 significant digits of Decimal precision for trigonometric & SAT evaluation.
 getcontext().prec = 60
 
 STRICT_SAT_TOLERANCE = Decimal("1e-12")
@@ -85,6 +87,10 @@ def sin_cos_decimal(theta_dec: Decimal) -> tuple[Decimal, Decimal]:
 def _parse_finite_decimal(raw_val: object, field_name: str) -> Decimal:
     if isinstance(raw_val, bool) or raw_val is None:
         raise ValueError(f"non-numeric value for {field_name}: {raw_val!r}")
+    if isinstance(raw_val, Decimal):
+        if not raw_val.is_finite():
+            raise ValueError(f"non-finite decimal for {field_name}: {raw_val!r}")
+        return raw_val
     if isinstance(raw_val, (int, float)) and not math.isfinite(float(raw_val)):
         raise ValueError(f"non-finite float for {field_name}: {raw_val!r}")
     try:
@@ -102,8 +108,9 @@ def verify_certificate_file(
     side_tol: Decimal = SIDE_MATCH_TOLERANCE,
 ) -> dict[str, object]:
     """Verifies a single `result.json` certificate in 60-digit Decimal arithmetic."""
-    payload = json.loads(cert_path.read_text(encoding="utf-8"))
+    payload = json.loads(cert_path.read_text(encoding="utf-8"), parse_float=Decimal)
 
+    label = cert_path.parent.name if cert_path.parent.name else cert_path.name
     n = int(payload["n"])
     reported_valid = payload.get("valid")
     reported_overlaps = payload.get("overlap_count")
@@ -114,7 +121,7 @@ def verify_certificate_file(
         raise ValueError("missing or invalid `squares` array")
     if len(raw_squares) != n:
         return {
-            "name": cert_path.parent.name,
+            "name": label,
             "n": n,
             "reported_side": reported_side,
             "recomputed_side": Decimal("NaN"),
@@ -132,7 +139,9 @@ def verify_certificate_file(
     max_y = Decimal("-Infinity")
 
     # Each entry: (x, y, axis1=(cos, sin), axis2=(-sin, cos))
-    oriented_squares: list[tuple[Decimal, Decimal, tuple[Decimal, Decimal], tuple[Decimal, Decimal]]] = []
+    oriented_squares: list[
+        tuple[Decimal, Decimal, tuple[Decimal, Decimal], tuple[Decimal, Decimal]]
+    ] = []
 
     for idx, sq in enumerate(raw_squares):
         if not isinstance(sq, dict):
@@ -208,7 +217,7 @@ def verify_certificate_file(
         reasons.append(f"|ΔL|={side_diff:.2e} > {side_tol:.0e}")
 
     return {
-        "name": cert_path.parent.name,
+        "name": label,
         "n": n,
         "reported_side": reported_side,
         "recomputed_side": recomputed_side,
@@ -236,22 +245,61 @@ def _discover_certificates(root: Path) -> list[Path]:
     return sorted(certs, key=_sort_key)
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    repo_root = Path(__file__).resolve().parent.parent
-    target_dir = Path(args[0]) if args else (repo_root / "artifacts" / "certificates")
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Verify serialized Square Packing `result.json` certificates "
+            "in 60-digit Decimal SAT arithmetic (strict SAT tolerance 1e-12)."
+        )
+    )
+    parser.add_argument(
+        "--file",
+        "-f",
+        dest="files",
+        action="append",
+        type=Path,
+        help="Path to a specific `result.json` file to verify (can be repeated).",
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        type=Path,
+        default=None,
+        help="Optional directory or file to verify (defaults to `artifacts/certificates/`).",
+    )
+    return parser
 
-    cert_files = _discover_certificates(target_dir)
-    if not cert_files:
-        print(f"ERROR: No certificate `result.json` files found under {target_dir}", file=sys.stderr)
-        return 1
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    parsed = parser.parse_args(argv)
+    repo_root = Path(__file__).resolve().parent.parent
+
+    if parsed.files:
+        cert_files: list[Path] = []
+        for fpath in parsed.files:
+            if not fpath.is_file():
+                print(f"ERROR: Certificate file not found: {fpath}", file=sys.stderr)
+                return 1
+            cert_files.append(fpath)
+    else:
+        target_dir = parsed.target if parsed.target is not None else (repo_root / "artifacts" / "certificates")
+        cert_files = _discover_certificates(target_dir)
+        if not cert_files:
+            print(
+                f"ERROR: No certificate `result.json` files found under {target_dir}",
+                file=sys.stderr,
+            )
+            return 1
+
+    name_w = max(8, max(len(p.parent.name or p.name) for p in cert_files))
 
     print(
         f"Independent 60-Digit Decimal SAT Verifier "
         f"(SAT tol = {STRICT_SAT_TOLERANCE:.0e}, |ΔL| tol = {SIDE_MATCH_TOLERANCE:.0e})"
     )
     header = (
-        f"{'Cert':<8} {'N':>3}  {'Reported L':>16}  {'60-Digit Recomputed L':>22}  "
+        f"{'Cert':<{name_w}} {'N':>3}  {'Reported L':>18}  {'60-Digit Recomputed L':>22}  "
         f"{'|ΔL|':>10}  {'Max SAT Pen.':>12}  {'Pairs':>5}  {'Status'}"
     )
     sep = "-" * len(header)
@@ -263,11 +311,12 @@ def main(argv: list[str] | None = None) -> int:
     passed_count = 0
 
     for cert_path in cert_files:
+        label = cert_path.parent.name or cert_path.name
         try:
             res = verify_certificate_file(cert_path)
         except Exception as exc:  # noqa: BLE001
             all_passed = False
-            print(f"{cert_path.parent.name:<8} {'?':>3}  ERROR: {exc}")
+            print(f"{label:<{name_w}} {'?':>3}  ERROR: {exc}")
             continue
 
         passed = bool(res["passed"])
@@ -277,12 +326,12 @@ def main(argv: list[str] | None = None) -> int:
             all_passed = False
 
         status = "PASS" if passed else f"FAIL ({res['reason']})"
-        rep_l = f"{res['reported_side']:.12f}"
+        rep_l = f"{res['reported_side']:.15f}"
         rec_l = f"{res['recomputed_side']:.16f}"
         dl = "0.00e+00" if res["side_diff"] == 0 else f"{res['side_diff']:.2e}"
         mp = "0.00e+00" if res["max_penetration"] == 0 else f"{res['max_penetration']:.2e}"
         print(
-            f"{str(res['name']):<8} {int(res['n']):>3}  {rep_l:>16}  {rec_l:>22}  "
+            f"{str(res['name']):<{name_w}} {int(res['n']):>3}  {rep_l:>18}  {rec_l:>22}  "
             f"{dl:>10}  {mp:>12}  {int(res['pairs_tested']):>5}  {status}"
         )
 
