@@ -420,7 +420,7 @@ mod tests {
         let (prepared, clearance) = prepare_serialized_squares(&raw, 5);
         let post_check = verify(&prepared);
         assert!(post_check.valid);
-        assert!(clearance >= 0.0 && clearance < 1e-8);
+        assert!((0.0..1e-8).contains(&clearance));
         assert_eq!(
             max_raw_pairwise_penetration(&prepared),
             0.0,

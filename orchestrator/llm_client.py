@@ -48,7 +48,7 @@ def extract_idea_summary(rust_code: str) -> str:
                 break
         else:
             break
-    return " ".join(lines) if lines else "Baseline / sans description"
+    return " ".join(lines) if lines else "Baseline / no description"
 
 
 class LLMClient:
@@ -186,16 +186,16 @@ class LLMClient:
 
         mutated, count = re.subn(pattern, _replace, cleaned_code, count=1)
         if count == 0:
-            # Safe fallback if constant name changed: tweak nothing structurally, just update comment.
+            # Safe fallback if constant name changed: keep structure intact for loop validation.
             mutated = cleaned_code
             header = (
-                f"// Mock mutation #{self._mock_step}: exploration de paramètres sans modification de structure.\n"
-                f"// Maintient la stratégie du parent intacte pour valider la boucle évolutive.\n"
+                f"// Mock mutation #{self._mock_step}: no-op structural pass for offline harness verification.\n"
+                f"// Preserves parent solver logic intact to validate the compile-and-evaluate pipeline.\n"
             )
         else:
             header = (
-                f"// Mock mutation #{self._mock_step}: ajustement de `{name}` ({old_val_str} -> {new_val_str}).\n"
-                f"// Teste l'impact du refroidissement / pénalité sur la convergence du recuit simulé.\n"
+                f"// Mock mutation #{self._mock_step}: adjust `{name}` ({old_val_str} -> {new_val_str}).\n"
+                f"// Tests cooling/penalty parameter sensitivity in the offline evolutionary loop.\n"
             )
 
         return f"```rust\n{header}{mutated.rstrip()}\n```\n"

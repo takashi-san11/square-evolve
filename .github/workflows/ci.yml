@@ -6,26 +6,34 @@ on:
 
 jobs:
   build-test-verify:
-    name: Build, Test & Certify Packings
+    name: Build, Lint, Test & Certify Packings
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust stable toolchain
+      - name: Install Rust stable toolchain (with clippy)
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Run Clippy lints (zero warnings allowed)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
       - name: Run Rust workspace unit tests
         run: cargo test --workspace
 
       - name: Build release candidate solver
         run: cargo build --release -p candidate
+
+      - name: Run 60-digit Decimal verifier adversarial unit tests
+        run: python3 -m unittest discover -s verify -p "test_*.py" -v
 
       - name: Certify all published packing artifacts (60-digit Decimal SAT)
         run: python3 verify/verify_certificates.py
@@ -43,4 +51,6 @@ jobs:
           python3 verify/verify_certificates.py --file /tmp/ci_e2e_n17/result.json
 
       - name: Run autonomous evolutionary orchestrator smoke test (--mock)
-        run: python3 orchestrator/evolve.py --generations 1 --mock --n 5 --budget-ms 300
+        run: |
+          python3 orchestrator/evolve.py --generations 1 --mock --n 5 --budget-ms 300
+          git diff --exit-code crates/candidate/src/strategy.rs

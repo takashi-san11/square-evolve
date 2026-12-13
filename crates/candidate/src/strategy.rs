@@ -1,5 +1,7 @@
-// Gen 21: Basin-Hopping « Ruin-and-Recreate » guidé par les contraintes (cisaillement collectif de bande inclinée, guérison/renucléation d'amas sous stress, téléportation vers cavité) + polissage final couplé L-BFGS (3n+1).
-// Préserve 100 % du débit d'exploration soft-core en Phase 1 tout en débloquant les transitions topologiques asymétriques et les rotations collectives en Phase 2.
+// Gen 21: Stress-guided Ruin-and-Recreate basin-hopping (collective tilted-band shear, stress-hotspot crystal healing, void teleportation) + Phase-2 coupled L-BFGS (3N + 1).
+// Preserves full soft-core exploration throughput in Phase 1 while unlocking asymmetric topological transitions and collective crystal rotations in Phase 2.
+#![allow(unknown_lints, clippy::manual_is_multiple_of)]
+
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -278,8 +280,7 @@ fn max_pair_penetration(bodies: &[Body], sap: &mut SpatialAccel) -> f64 {
         for a_idx in 0..n {
             let i = sap.x_order[a_idx];
             let a = &bodies[i];
-            for b_idx in (a_idx + 1)..n {
-                let j = sap.x_order[b_idx];
+            for &j in &sap.x_order[(a_idx + 1)..n] {
                 let b = &bodies[j];
                 let dx = b.x - a.x;
                 if dx >= EXACT_CUTOFF {
@@ -296,8 +297,8 @@ fn max_pair_penetration(bodies: &[Body], sap: &mut SpatialAccel) -> f64 {
 
     for i in 0..n {
         let a = &bodies[i];
-        for j in (i + 1)..n {
-            let pen = exact_pair_pen(a, &bodies[j]);
+        for b in &bodies[(i + 1)..n] {
+            let pen = exact_pair_pen(a, b);
             if pen > max_pen {
                 max_pen = pen;
             }
@@ -502,7 +503,7 @@ fn eval_smooth_objective_and_grad(
 
 #[allow(clippy::too_many_arguments)]
 fn coupled_lbfgs_compress(
-    bodies: &mut Vec<Body>,
+    bodies: &mut [Body],
     cur_best_side: f64,
     lower_bound: f64,
     ws: &mut LbfgsWorkspace,
@@ -517,7 +518,7 @@ fn coupled_lbfgs_compress(
     let dim = ws.dim;
     let m_cap = ws.m;
 
-    let mut work = bodies.clone();
+    let mut work = bodies.to_vec();
     recenter_in_box(&mut work, cur_best_side);
 
     for i in 0..n {
@@ -2305,12 +2306,12 @@ mod tests {
             let a = Body::new(
                 rng.uniform_sym(1.2),
                 rng.uniform_sym(1.2),
-                rng.uniform_sym(3.14),
+                rng.uniform_sym(std::f64::consts::PI),
             );
             let b = Body::new(
                 rng.uniform_sym(1.2),
                 rng.uniform_sym(1.2),
-                rng.uniform_sym(3.14),
+                rng.uniform_sym(std::f64::consts::PI),
             );
             let p_internal = exact_pair_pen(&a, &b);
             let p_referee = sat_penetration(&a.to_square(), &b.to_square());

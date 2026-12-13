@@ -18,7 +18,7 @@ During the 21 evolutionary steps (`Gen 1` to `Gen 21` starting from the `Gen 0` 
 | [`gen_17_strategy.rs`](gen_17_strategy.rs) | `Gen 17` | 980 | `O(N)` diffusion scaling + zero-allocation 1D X Sweep-and-Prune (`n >= 16`) | Reaches `4.689207` on `N = 17` (`seed 42`, 15 s) |
 | [`gen_18_strategy.rs`](gen_18_strategy.rs) | `Gen 18` | 1340 | Parametric structural domain generators (corner staircases, frames, D₄) | Reaches `5.707505` on `N = 27` (`seed 42`, 15 s) |
 | [`gen_19_strategy.rs`](gen_19_strategy.rs) | `Gen 19` | 1511 | Soft-core square growth (`s: 0.80 → 1.00`) + chord-weighted bands | Breaks below `6.0` on `N = 29` (`5.965328` at 15 s) |
-| [`gen_21_strategy.rs`](gen_21_strategy.rs) | `Gen 21` | 2256 | Stress-guided Ruin-and-Recreate + Phase-2 coupled `3N + 1` L-BFGS | Active solver in `crates/candidate/src/strategy.rs` |
+| [`gen_21_strategy.rs`](gen_21_strategy.rs) | `Gen 21` | 2256 | Stress-guided Ruin-and-Recreate + Phase-2 coupled `3N + 1` L-BFGS | Raw Gen 21 snapshot (`crates/candidate/src/strategy.rs` adds unit tests & lint annotations) |
 
 See [`../../docs/EVOLUTION_LOG.md`](../../docs/EVOLUTION_LOG.md) for the chronological log of all 22 evaluated versions (including the 11 rolled-back experiments).
 

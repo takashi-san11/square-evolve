@@ -1,7 +1,10 @@
 [package]
 name = "candidate"
+description = "Zero-dependency evolutionary square-packing solver (Gen 21) and CLI certificate harness"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 verifier = { path = "../verifier" }

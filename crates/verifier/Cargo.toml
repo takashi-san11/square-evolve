@@ -1,6 +1,9 @@
 [package]
 name = "verifier"
+description = "Immutable geometric referee (exact 4-axis SAT, enclosing square L, SVG export) for square-evolve"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]

@@ -61,30 +61,33 @@ class ArchiveEntry:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Orchestrateur évolutif pour square-evolve (mutation LLM + arbitrage Rust)."
+        description="Evolutionary orchestrator for square-evolve (LLM mutation + immutable Rust referee)."
     )
     parser.add_argument(
         "--generations",
         type=int,
         default=10,
-        help="Nombre de générations à faire évoluer après Gen 0 (défaut: 10).",
+        help="Number of generations to evolve after Gen 0 baseline (default: 10).",
     )
     parser.add_argument(
         "--n",
         type=int,
         default=11,
-        help="Nombre de carrés pour le benchmark principal (défaut: 11).",
+        help="Number of unit squares for the main benchmark (default: 11).",
     )
     parser.add_argument(
         "--budget-ms",
         type=int,
         default=3000,
-        help="Budget temps par seed pour le benchmark principal en ms (défaut: 3000).",
+        help="Time budget per benchmark seed in milliseconds (default: 3000).",
     )
     parser.add_argument(
         "--mock",
         action="store_true",
-        help="Mode test sans API : applique des mutations locales valides sur strategy.rs.",
+        help=(
+            "Offline smoke-test mode without API calls: applies local test mutations "
+            "and restores the original `strategy.rs` on exit."
+        ),
     )
     parser.add_argument(
         "--model",
@@ -99,7 +102,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--seed",
         type=int,
         default=42,
-        help="Graine aléatoire de l'orchestrateur (sélection de parent / mode mock).",
+        help="Random seed for parent selection and --mock mode (default: 42).",
     )
     return parser.parse_args(argv)
 
@@ -144,7 +147,7 @@ def _build_evolution_chart_svg(history: list[dict[str, Any]]) -> str:
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" class="chart">'
             f'<rect width="100%" height="100%" fill="#ffffff" rx="8"/>'
             f'<text x="{width/2}" y="{height/2}" text-anchor="middle" fill="#64748b" font-size="14">'
-            f'Aucune génération valide enregistrée</text></svg>'
+            f'No valid generation recorded</text></svg>'
         )
 
     max_gen = max(int(h["generation"]) for h in history)
@@ -215,17 +218,17 @@ def _build_evolution_chart_svg(history: list[dict[str, Any]]) -> str:
   <polyline fill="none" stroke="#93c5fd" stroke-width="2" points="{score_poly}"/>
   <polyline fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6,3" points="{best_poly}"/>
   {dots}
-  <text x="{pad_l + 8}" y="{pad_t + 14}" font-size="11" fill="#10b981" font-weight="600">— Meilleur L cumulé</text>
-  <text x="{pad_l + 155}" y="{pad_t + 14}" font-size="11" fill="#3b82f6" font-weight="600">● Score L par génération</text>
+  <text x="{pad_l + 8}" y="{pad_t + 14}" font-size="11" fill="#10b981" font-weight="600">— Cumulative Best L</text>
+  <text x="{pad_l + 155}" y="{pad_t + 14}" font-size="11" fill="#3b82f6" font-weight="600">● Per-Generation L</text>
 </svg>"""
 
 
 def _read_inline_svg(svg_path: str | None) -> str:
     if not svg_path:
-        return '<div class="svg-empty">SVG non disponible</div>'
+        return '<div class="svg-empty">SVG not available</div>'
     path = Path(svg_path)
     if not path.exists():
-        return '<div class="svg-empty">SVG introuvable</div>'
+        return '<div class="svg-empty">SVG file not found</div>'
     content = path.read_text(encoding="utf-8")
     # Strip XML declaration so SVG embeds cleanly inside HTML5.
     if content.startswith("<?xml"):
@@ -266,7 +269,7 @@ def write_report_html(
         s1337 = f"{v1337:.6f}" if v1337 is not None else "—"
         ips = f"{h.get('iterations_per_sec', 0.0):,.0f}"
         parent = "—" if h.get("parent_gen") is None else f"Gen {h['parent_gen']}"
-        repaired = "Oui" if h.get("repaired") else "Non"
+        repaired = "Yes" if h.get("repaired") else "No"
         idea = html.escape(str(h.get("idea") or ""))
         rows_html.append(
             f"<tr>"
@@ -284,11 +287,11 @@ def write_report_html(
         )
 
     report = f"""<!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Square Evolve — Rapport {html.escape(run_id)}</title>
+  <title>Square Evolve — Report {html.escape(run_id)}</title>
   <style>
     :root {{
       --bg: #f8fafc;
@@ -365,8 +368,8 @@ def write_report_html(
 </head>
 <body>
   <div class="container">
-    <h1>Square Evolve — Rapport d'évolution</h1>
-    <p class="subtitle">Campagne <strong>{html.escape(run_id)}</strong> · Mode : <strong>{html.escape(mode_label)}</strong> · Benchmark : N = {bench_n}, budget = {budget_ms} ms (seeds 42 &amp; 1337)</p>
+    <h1>Square Evolve — Evolution Report</h1>
+    <p class="subtitle">Run <strong>{html.escape(run_id)}</strong> · Mode: <strong>{html.escape(mode_label)}</strong> · Benchmark: N = {bench_n}, budget = {budget_ms} ms (seeds 42 &amp; 1337)</p>
 
     <div class="kpis">
       <div class="kpi">
@@ -374,53 +377,53 @@ def write_report_html(
         <div class="kpi-value">{baseline.score:.6f}</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Meilleur L (Gen {champion.generation})</div>
+        <div class="kpi-label">Best L (Gen {champion.generation})</div>
         <div class="kpi-value">{champion.score:.6f}</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Gain (ΔL)</div>
+        <div class="kpi-label">Improvement (ΔL)</div>
         <div class="kpi-value">{delta:+.6f} ({pct:+.2f}%)</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Générations valides</div>
+        <div class="kpi-label">Valid Generations</div>
         <div class="kpi-value">{valid_count} / {len(history)}</div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Courbe d'évolution du score L (N = {bench_n})</h2>
+      <h2>Score L Trajectory (N = {bench_n})</h2>
       {chart_svg}
     </div>
 
     <div class="card">
-      <h2>Comparaison visuelle : Gen 0 vs Meilleure Génération (Gen {champion.generation})</h2>
+      <h2>Visual Comparison: Gen 0 vs Best Generation (Gen {champion.generation})</h2>
       <div class="compare">
         <div class="svg-box">
-          <h3>Gen 0 — Baseline (moyenne L = {baseline.score:.6f})</h3>
+          <h3>Gen 0 — Baseline (mean L = {baseline.score:.6f})</h3>
           {gen0_svg}
         </div>
         <div class="svg-box">
-          <h3>Gen {champion.generation} — Meilleure (moyenne L = {champion.score:.6f})</h3>
+          <h3>Gen {champion.generation} — Best (mean L = {champion.score:.6f})</h3>
           {best_svg}
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Historique des générations</h2>
+      <h2>Generation Log</h2>
       <table>
         <thead>
           <tr>
             <th>Gen</th>
             <th>Parent</th>
-            <th>Statut</th>
+            <th>Status</th>
             <th>N={SMOKE_N} Smoke</th>
-            <th>N={bench_n} Moy. L</th>
+            <th>N={bench_n} Mean L</th>
             <th>Seed 42</th>
             <th>Seed 1337</th>
             <th>Iter/s</th>
-            <th>Réparé</th>
-            <th>Idée</th>
+            <th>Repaired</th>
+            <th>Hypothesis</th>
           </tr>
         </thead>
         <tbody>
@@ -443,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
     strategy_path = workspace_root / "crates" / "candidate" / "src" / "strategy.rs"
 
     if not strategy_path.exists():
-        print(f"Erreur : fichier introuvable : {strategy_path}", file=sys.stderr)
+        print(f"Error: file not found: {strategy_path}", file=sys.stderr)
         return 1
 
     timestamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -453,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
     run_dir.mkdir(parents=True, exist_ok=True)
     history_path = run_dir / "history.jsonl"
 
-    mode_label = "mock (local)" if args.mock else f"Gemini ({args.model})"
+    mode_label = "mock (offline)" if args.mock else f"Gemini ({args.model})"
     print(f"=== Square Evolve | run_id={run_id} | mode={mode_label} | N={args.n} | budget={args.budget_ms}ms ===")
 
     client = LLMClient(model=args.model, mock=args.mock, mock_seed=args.seed)
@@ -467,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
     gen0_dir.mkdir(parents=True, exist_ok=True)
     (gen0_dir / "strategy.rs").write_text(initial_code, encoding="utf-8")
 
-    print("\n[Gen 0] Compilation et évaluation de la baseline...")
+    print("\n[Gen 0] Compiling and evaluating baseline...")
     gen0_eval = evaluate_candidate(
         workspace_root=workspace_root,
         gen_dir=gen0_dir,
@@ -478,10 +481,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if not gen0_eval.valid or gen0_eval.score is None:
         print(
-            f"[Gen 0] ERREUR : la baseline a échoué (status={gen0_eval.status}).\n{gen0_eval.build_stderr}",
+            f"[Gen 0] ERROR: baseline evaluation failed (status={gen0_eval.status}).\n{gen0_eval.build_stderr}",
             file=sys.stderr,
         )
         return 1
+
+    baseline_idea = extract_idea_summary(initial_code)
+    if baseline_idea == "Baseline / no description":
+        baseline_idea = "Generation 0: initial baseline strategy."
 
     baseline_entry = ArchiveEntry(
         generation=0,
@@ -489,7 +496,7 @@ def main(argv: list[str] | None = None) -> int:
         smoke_score=gen0_eval.smoke.side_length if gen0_eval.smoke else None,
         bench_seeds=_bench_seed_map(gen0_eval),
         iterations_per_sec=gen0_eval.iterations_per_sec,
-        idea="Génération 0 : recuit simulé basique (baseline).",
+        idea=baseline_idea,
         code=initial_code,
         svg_path=gen0_eval.best_svg,
     )
@@ -515,7 +522,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"[Gen 0] OK | N={SMOKE_N} smoke L={baseline_entry.smoke_score:.6f} | "
-        f"N={args.n} moy L={baseline_entry.score:.6f} | {baseline_entry.iterations_per_sec:,.0f} iter/s"
+        f"N={args.n} mean L={baseline_entry.score:.6f} | {baseline_entry.iterations_per_sec:,.0f} iter/s"
     )
 
     # --- Evolutionary Loop ---
@@ -542,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 raw_response = client.generate(mutation_prompt, parent_code=parent.code)
             except Exception as exc:  # noqa: BLE001
-                print(f"[Gen {gen}] Erreur LLM : {exc}")
+                print(f"[Gen {gen}] LLM error: {exc}")
                 strategy_path.write_text(champion_code, encoding="utf-8")
                 record = {
                     "generation": gen,
@@ -554,7 +561,7 @@ def main(argv: list[str] | None = None) -> int:
                     "bench_seeds": {},
                     "iterations_per_sec": 0.0,
                     "repaired": False,
-                    "idea": f"Erreur LLM: {exc}",
+                    "idea": f"LLM error: {exc}",
                     "best_svg": None,
                 }
                 history.append(record)
@@ -563,7 +570,7 @@ def main(argv: list[str] | None = None) -> int:
 
             proposed_code = extract_rust_code(raw_response)
             if not proposed_code:
-                print(f"[Gen {gen}] Aucun bloc ```rust ... ``` trouvé dans la réponse LLM. Restauration du champion.")
+                print(f"[Gen {gen}] No ```rust ... ``` block found in LLM response. Restoring champion.")
                 strategy_path.write_text(champion_code, encoding="utf-8")
                 record = {
                     "generation": gen,
@@ -575,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
                     "bench_seeds": {},
                     "iterations_per_sec": 0.0,
                     "repaired": False,
-                    "idea": "Réponse LLM sans bloc rust",
+                    "idea": "LLM response missing rust code block",
                     "best_svg": None,
                 }
                 history.append(record)
@@ -591,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
 
             # One automatic repair attempt on compiler error
             if not build_res.success:
-                print(f"[Gen {gen}] Échec de compilation, tentative d'auto-correction rustc (1/1)...")
+                print(f"[Gen {gen}] Build failed; attempting rustc auto-repair (1/1)...")
                 (gen_dir / "strategy_failed.rs").write_text(proposed_code, encoding="utf-8")
                 (gen_dir / "build_error.txt").write_text(build_res.stderr + "\n", encoding="utf-8")
 
@@ -603,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
                     repair_response = client.generate(repair_prompt, parent_code=parent.code)
                     repaired_code = extract_rust_code(repair_response)
                 except Exception as exc:  # noqa: BLE001
-                    print(f"[Gen {gen}] Erreur LLM lors de la réparation : {exc}")
+                    print(f"[Gen {gen}] LLM error during repair: {exc}")
                     repaired_code = None
 
                 if repaired_code:
@@ -640,13 +647,16 @@ def main(argv: list[str] | None = None) -> int:
                 prev_best = archive[0].score
                 archive = _insert_archive(archive, entry)
                 champion_code = archive[0].code
-                tag = "NEW BEST!" if eval_res.score < prev_best else "valid"
+                tag = "NEW BEST" if eval_res.score < prev_best else "valid"
                 print(
                     f"[Gen {gen}] {tag} | N={SMOKE_N} smoke L={smoke_score:.6f} | "
-                    f"N={args.n} moy L={eval_res.score:.6f} | {eval_res.iterations_per_sec:,.0f} iter/s | {idea}"
+                    f"N={args.n} mean L={eval_res.score:.6f} | {eval_res.iterations_per_sec:,.0f} iter/s | {idea}"
                 )
             else:
-                print(f"[Gen {gen}] REJETÉ ({eval_res.status}) -> restauration du meilleur strategy.rs valide (Gen {archive[0].generation}).")
+                print(
+                    f"[Gen {gen}] REJECTED ({eval_res.status}) -> restoring best valid strategy.rs "
+                    f"(Gen {archive[0].generation})."
+                )
                 strategy_path.write_text(champion_code, encoding="utf-8")
 
             record = {
@@ -677,8 +687,16 @@ def main(argv: list[str] | None = None) -> int:
                 champion=archive[0],
             )
     finally:
-        # Always leave `crates/candidate/src/strategy.rs` on the best valid strategy found.
-        strategy_path.write_text(champion_code, encoding="utf-8")
+        (run_dir / "champion_strategy.rs").write_text(champion_code, encoding="utf-8")
+        if args.mock:
+            # In offline `--mock` test mode, always restore the original tracked `strategy.rs`
+            # (and recompile if modified) so `git status` and `target/release/candidate` stay clean.
+            if strategy_path.read_text(encoding="utf-8") != initial_code:
+                strategy_path.write_text(initial_code, encoding="utf-8")
+                build_candidate(workspace_root)
+        else:
+            # In live LLM evolution mode, leave `strategy.rs` on the best valid strategy found.
+            strategy_path.write_text(champion_code, encoding="utf-8")
 
     report_path = write_report_html(
         run_dir=run_dir,
@@ -691,11 +709,11 @@ def main(argv: list[str] | None = None) -> int:
         champion=archive[0],
     )
 
-    print("\n=== Fin de campagne ===")
+    print("\n=== Campaign Summary ===")
     print(f"Baseline (Gen 0) : L = {baseline_entry.score:.6f}")
     print(f"Champion (Gen {archive[0].generation}) : L = {archive[0].score:.6f}")
-    print(f"Journal JSONL    : {history_path}")
-    print(f"Rapport HTML     : {report_path}")
+    print(f"History JSONL    : {history_path}")
+    print(f"HTML Report      : {report_path}")
     return 0
 
 
